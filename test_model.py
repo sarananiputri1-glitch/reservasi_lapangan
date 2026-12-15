@@ -88,3 +88,54 @@ try:
     prepo.tambah(budi)
 except ValueError as e:
     print("Tambah P01 lagi: ditolak ->", e)
+    print("\n=== Uji Pembayaran ===")
+bayar_kurang = Pembayaran("B01", "Tunai", 100000)
+try:
+    bayar_kurang.proses(315000)
+except ValueError as e:
+    print("Bayar kurang: ditolak ->", e)
+
+bayar_lunas = Pembayaran("B02", "Transfer", 315000)
+print("Bayar pas    :", "diterima" if bayar_lunas.proses(315000) else "ditolak")
+
+print("\n=== Uji Jadwal Bentrok ===")
+repo = ReservasiRepository()
+tgl = date(2026, 12, 12)
+
+r1 = Reservasi("R10", budi, futsal, tgl, 19, 2)      # 19:00-21:00
+repo.tambah(r1)
+print("R10 19-21 Futsal A: berhasil disimpan")
+
+uji_bentrok = [
+    ("Tumpang tindih (20-22)",
+     lambda: repo.tambah(Reservasi("R11", budi, futsal, tgl, 20, 2))),
+    ("Kode ganda",
+     lambda: repo.tambah(Reservasi("R10", budi, futsal, tgl, 8, 1))),
+    ("Kode tidak ada",
+     lambda: repo.cari("R99")),
+]
+for nama, aksi in uji_bentrok:
+    try:
+        aksi()
+        print(f"{nama}: SALAH, seharusnya ditolak")
+    except ValueError as e:
+        print(f"{nama}: ditolak -> {e}")
+
+# Kasus yang harus BERHASIL
+repo.tambah(Reservasi("R12", budi, futsal, tgl, 21, 1))
+print("Berurutan (21-22) : berhasil")
+repo.tambah(Reservasi("R13", budi, badminton, tgl, 19, 2))
+print("Lapangan lain     : berhasil")
+repo.tambah(Reservasi("R14", budi, futsal, date(2026, 12, 13), 19, 2))
+print("Tanggal lain      : berhasil")
+
+# Reservasi dibatalkan tidak menghalangi jadwal
+r1.batalkan()
+repo.tambah(Reservasi("R15", budi, futsal, tgl, 19, 2))
+print("Slot bekas batal  : berhasil")
+
+print("\n=== Uji Laporan Harian ===")
+repo.cari("R15").konfirmasi()
+daftar, pendapatan = repo.laporan_harian(tgl)
+print("Jumlah reservasi terkonfirmasi:", len(daftar))
+print(f"Pendapatan                    : Rp{pendapatan:,}")
